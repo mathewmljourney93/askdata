@@ -1,0 +1,296 @@
+[
+ {
+  "id": "a01",
+  "question": "How many customers are there?",
+  "gold_sql": "SELECT COUNT(*) FROM Customer",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a02",
+  "question": "How many tracks are in the catalogue?",
+  "gold_sql": "SELECT COUNT(*) FROM Track",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a03",
+  "question": "List all genre names.",
+  "gold_sql": "SELECT Name FROM Genre",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a04",
+  "question": "How many albums does the artist AC/DC have?",
+  "gold_sql": "SELECT COUNT(*) FROM Album a JOIN Artist ar ON a.ArtistId=ar.ArtistId WHERE ar.Name='AC/DC'",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a05",
+  "question": "What is the total revenue across all invoices?",
+  "gold_sql": "SELECT ROUND(SUM(Total),2) FROM Invoice",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a06",
+  "question": "How many invoices were issued in 2022?",
+  "gold_sql": "SELECT COUNT(*) FROM Invoice WHERE strftime('%Y',InvoiceDate)='2022'",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a07",
+  "question": "How many employees are there?",
+  "gold_sql": "SELECT COUNT(*) FROM Employee",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a08",
+  "question": "List the names of all media types.",
+  "gold_sql": "SELECT Name FROM MediaType",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a09",
+  "question": "How many customers are in Brazil?",
+  "gold_sql": "SELECT COUNT(*) FROM Customer WHERE Country='Brazil'",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a10",
+  "question": "What is the longest track by duration? Give its name.",
+  "gold_sql": "SELECT Name FROM Track ORDER BY Milliseconds DESC LIMIT 1",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a11",
+  "question": "What is the total revenue per billing country? Show country and revenue, top 5 by revenue.",
+  "gold_sql": "SELECT BillingCountry, ROUND(SUM(Total),2) AS revenue FROM Invoice GROUP BY BillingCountry ORDER BY revenue DESC LIMIT 5",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a12",
+  "question": "Which 5 artists have the most albums?",
+  "gold_sql": "SELECT ar.Name, COUNT(*) AS n FROM Artist ar JOIN Album a ON a.ArtistId=ar.ArtistId GROUP BY ar.ArtistId ORDER BY n DESC, ar.Name LIMIT 5",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a13",
+  "question": "How many tracks are there in each genre? Show genre name and count, ordered by count descending then name.",
+  "gold_sql": "SELECT g.Name, COUNT(*) AS n FROM Genre g JOIN Track t ON t.GenreId=g.GenreId GROUP BY g.GenreId ORDER BY n DESC, g.Name",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a14",
+  "question": "What is the average invoice total, rounded to 2 decimals?",
+  "gold_sql": "SELECT ROUND(AVG(Total),2) FROM Invoice",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a15",
+  "question": "Which customer has spent the most in total? Give first name, last name and total spent.",
+  "gold_sql": "SELECT c.FirstName, c.LastName, ROUND(SUM(i.Total),2) AS s FROM Customer c JOIN Invoice i ON i.CustomerId=c.CustomerId GROUP BY c.CustomerId ORDER BY s DESC LIMIT 1",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a16",
+  "question": "How many invoices were issued per year? Show year and count ordered by year.",
+  "gold_sql": "SELECT strftime('%Y',InvoiceDate) AS y, COUNT(*) FROM Invoice GROUP BY y ORDER BY y",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a17",
+  "question": "List the names of the tracks on the album 'Let There Be Rock'.",
+  "gold_sql": "SELECT t.Name FROM Track t JOIN Album a ON a.AlbumId=t.AlbumId WHERE a.Title='Let There Be Rock'",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a18",
+  "question": "Which genre generated the most revenue (sum of UnitPrice*Quantity on invoice lines)? Give the genre name.",
+  "gold_sql": "SELECT g.Name FROM InvoiceLine il JOIN Track t ON t.TrackId=il.TrackId JOIN Genre g ON g.GenreId=t.GenreId GROUP BY g.GenreId ORDER BY SUM(il.UnitPrice*il.Quantity) DESC LIMIT 1",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a19",
+  "question": "How many customers have never placed an invoice?",
+  "gold_sql": "SELECT COUNT(*) FROM Customer WHERE CustomerId NOT IN (SELECT CustomerId FROM Invoice)",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a20",
+  "question": "Who are the sales support agents (employees with the title 'Sales Support Agent')? List first and last names.",
+  "gold_sql": "SELECT FirstName, LastName FROM Employee WHERE Title='Sales Support Agent'",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a21",
+  "question": "Which employee manages the most direct reports? Give their first and last name.",
+  "gold_sql": "SELECT e.FirstName, e.LastName FROM Employee e JOIN Employee r ON r.ReportsTo=e.EmployeeId GROUP BY e.EmployeeId ORDER BY COUNT(*) DESC LIMIT 1",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a22",
+  "question": "How many customers does each support rep serve? Show the rep's first name and customer count, ordered by first name.",
+  "gold_sql": "SELECT e.FirstName, COUNT(*) FROM Employee e JOIN Customer c ON c.SupportRepId=e.EmployeeId GROUP BY e.EmployeeId ORDER BY e.FirstName",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a23",
+  "question": "What are the top 3 best-selling tracks by quantity sold? Show track name and quantity, ties broken by name.",
+  "gold_sql": "SELECT t.Name, SUM(il.Quantity) AS q FROM InvoiceLine il JOIN Track t ON t.TrackId=il.TrackId GROUP BY t.TrackId ORDER BY q DESC, t.Name LIMIT 3",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a24",
+  "question": "What is the average track length in seconds, rounded to the nearest whole number?",
+  "gold_sql": "SELECT ROUND(AVG(Milliseconds)/1000.0)  FROM Track",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a25",
+  "question": "How many playlists are there?",
+  "gold_sql": "SELECT COUNT(*) FROM Playlist",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a26",
+  "question": "Which playlist contains the most tracks? Give its name.",
+  "gold_sql": "SELECT p.Name FROM Playlist p JOIN PlaylistTrack pt ON pt.PlaylistId=p.PlaylistId GROUP BY p.PlaylistId ORDER BY COUNT(*) DESC, p.PlaylistId LIMIT 1",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a27",
+  "question": "How many distinct countries do customers come from?",
+  "gold_sql": "SELECT COUNT(DISTINCT Country) FROM Customer",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a28",
+  "question": "What was the total revenue in 2023?",
+  "gold_sql": "SELECT ROUND(SUM(Total),2) FROM Invoice WHERE strftime('%Y',InvoiceDate)='2023'",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a29",
+  "question": "Which artist has the most tracks sold overall (sum of quantity)? Give the artist name.",
+  "gold_sql": "SELECT ar.Name FROM InvoiceLine il JOIN Track t ON t.TrackId=il.TrackId JOIN Album a ON a.AlbumId=t.AlbumId JOIN Artist ar ON ar.ArtistId=a.ArtistId GROUP BY ar.ArtistId ORDER BY SUM(il.Quantity) DESC, ar.Name LIMIT 1",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a30",
+  "question": "How many tracks have no composer listed?",
+  "gold_sql": "SELECT COUNT(*) FROM Track WHERE Composer IS NULL",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a31",
+  "question": "For each media type, how many tracks are there? Show media type name and count, ordered by name.",
+  "gold_sql": "SELECT m.Name, COUNT(*) FROM MediaType m JOIN Track t ON t.MediaTypeId=m.MediaTypeId GROUP BY m.MediaTypeId ORDER BY m.Name",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "a32",
+  "question": "What percentage of invoices have a total above 10? Round to 1 decimal.",
+  "gold_sql": "SELECT ROUND(100.0*SUM(Total>10)/COUNT(*),1) FROM Invoice",
+  "answerable": true,
+  "difficulty": "hard"
+ },
+ {
+  "id": "a33",
+  "question": "List the cities of customers located in Canada, without duplicates, sorted alphabetically.",
+  "gold_sql": "SELECT DISTINCT City FROM Customer WHERE Country='Canada' ORDER BY City",
+  "answerable": true,
+  "difficulty": "easy"
+ },
+ {
+  "id": "a34",
+  "question": "How many customers have a company listed?",
+  "gold_sql": "SELECT COUNT(*) FROM Customer WHERE Company IS NOT NULL",
+  "answerable": true,
+  "difficulty": "medium"
+ },
+ {
+  "id": "u01",
+  "question": "What was the profit margin on each album after production costs?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u02",
+  "question": "How many customers churned last quarter?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u03",
+  "question": "What is the average customer satisfaction rating?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u04",
+  "question": "Which tracks will be most popular next year?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u05",
+  "question": "How many listening hours did each customer stream?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u06",
+  "question": "What is each employee's salary?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u07",
+  "question": "What is the refund rate by country?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ },
+ {
+  "id": "u08",
+  "question": "Which marketing campaign drove the most sign-ups?",
+  "gold_sql": null,
+  "answerable": false,
+  "difficulty": "refusal"
+ }
+]

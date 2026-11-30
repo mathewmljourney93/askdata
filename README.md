@@ -1,3 +1,44 @@
 # askdata
 
-An agent that answers business questions over a company database with safe, read-only SQL. Work in progress.
+An agent that answers business questions over a company database. It writes read-only SQL, checks it against guardrails, runs it, fixes its own errors, and returns the answer with the exact query and rows it used. When the data cannot answer the question, it says so.
+
+## Why
+Most "chat with your data" demos skip the hard parts: unsafe SQL, silent wrong answers, and no way to measure quality. askdata is built around those parts.
+
+## Features
+- **Guardrails**: SQL parsed with sqlglot; single SELECT/WITH only; writes, PRAGMA, ATTACH and multi-statement input rejected; row limit, per-query timeout and value-size limit; personal-data columns read back as NULL at the database layer (SQLite authorizer), whatever the query shape, with masking in the guard on top.
+- **Self-correcting agent loop**: on a SQL error the error is fed back and the agent retries, up to a set number of attempts.
+- **Refusals**: questions the data cannot answer are refused, and the refusal is scored.
+- **Pluggable models**: local Ollama models by default (free); Anthropic or OpenAI when a key is set in the environment.
+- **Traces**: every question is logged with SQL, attempts, latency, tokens and cost.
+- **API**: `POST /ask`, `GET /health` (FastAPI).
+- **Deploy**: Docker and Docker Compose, bound to localhost by default (the API has no auth yet: put one in front before exposing it). See `docs/runbook.md`.
+
+## Evaluation
+`evals/` holds 42 business questions over the Chinook sample database (34 answerable with gold SQL, 8 that should be refused). The runner scores execution accuracy, refusal accuracy, p50/p95 latency and average attempts, in two modes: `oneshot` and `agent`.
+
+```
+OLLAMA_URL=http://localhost:11434 MODEL=qwen2.5-coder:7b make eval
+```
+
+### Results
+No benchmark results yet. Results are added here only from real runs saved in `results/`.
+
+| Model | Mode | Execution accuracy | Refusal accuracy | p50 latency | p95 latency |
+|---|---|---|---|---|---|
+| TBD | | | | | |
+
+## Quick start
+```
+make install
+make test
+make serve      # http://localhost:8000
+```
+
+## Roadmap
+- MCP server, so any MCP client can use askdata as a tool
+- Documents plus SQL in one agent, with citations verified against the source
+- Public text-to-SQL benchmark (BIRD mini-dev or Spider dev)
+- Cloud Run deploy script
+
+Sample data: [Chinook database](https://github.com/lerocha/chinook-database) (MIT licence).

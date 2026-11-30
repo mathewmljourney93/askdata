@@ -1,0 +1,12 @@
+services:
+  askdata:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"  # local only; put auth in front before exposing
+    environment:
+      ASKDATA_BACKEND: ${ASKDATA_BACKEND:-ollama}
+      MODEL: ${MODEL:-qwen2.5-coder:7b}
+      # Ollama running on the host machine
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
