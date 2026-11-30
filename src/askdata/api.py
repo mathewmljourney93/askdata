@@ -18,8 +18,8 @@ class AskRequest(BaseModel):
 
 def build_agent(settings: Settings | None = None, model=None) -> Agent:
     s = settings or Settings()
-    conn = db.connect_readonly(s.db_path)
     pii = s.pii_columns
+    conn = db.connect_readonly(s.db_path, pii)
     return Agent(conn, model or build_model(s.backend, s.model), Guard(s.max_rows, pii), max_rows=s.max_rows,
                  timeout_s=s.timeout_s, max_attempts=s.max_attempts, traces=TraceStore(s.traces_db),
                  price_in=s.price_in, price_out=s.price_out, pii=pii)

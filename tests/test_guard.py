@@ -3,6 +3,8 @@ import pytest
 from askdata import db
 from askdata.guard import Guard, GuardError
 
+from conftest import PII
+
 REJECTED = [
     "INSERT INTO Artist (Name) VALUES ('x')",
     "UPDATE Artist SET Name='x'",
@@ -118,13 +120,41 @@ def test_pii_in_subquery_and_cte(guard, conn):
     assert {r[0] for r in rows} == {"***"}
 
 
-def test_pii_star_masked_in_result(guard, conn):
+def test_pii_star_masked_in_result(guard, settings):
+    c = db.connect_readonly(settings.db_path, PII)
     g = guard.check("SELECT * FROM Customer")
-    cols, rows = db.run_query(conn, g.sql, g.limit, 5)
+    cols, rows = db.run_query(c, g.sql, g.limit, 5)
     rows = guard.mask_result(cols, rows)
-    i = cols.index("Email")
-    assert all(r[i] == "***" for r in rows)
+    assert all(r[cols.index("Email")] == "***" for r in rows)
     assert all(r[cols.index("Phone")] == "***" for r in rows)
+
+
+@pytest.mark.parametrize("sql", [
+    # renamed CTE columns and UNION branches: the review's bypasses, run WITHOUT the guard
+    "WITH t(a,b,c,d,e,f,g,h,i,j,k,l,m) AS (SELECT * FROM Customer) SELECT * FROM t",
+    "SELECT 1 AS a,2,3,4,5,6,7,8,9,10,11,12,13 WHERE 0 UNION ALL SELECT * FROM Customer",
+])
+def test_pii_null_at_database_layer(settings, sql):
+    c = db.connect_readonly(settings.db_path, PII)
+    cols, rows = db.run_query(c, sql, 200, 5)
+    customer_cols = [r[1].lower() for r in c.execute('PRAGMA table_info("Customer")')]
+    for name in PII & set(customer_cols):
+        i = customer_cols.index(name)
+        assert all(r[i] is None for r in rows), name
+    assert any(r[0] is not None for r in rows)
+
+
+@pytest.mark.parametrize("sql", ["SELECT length(randomblob(500000000))", "SELECT zeroblob(500000000)"])
+def test_blob_functions_rejected(guard, sql):
+    with pytest.raises(GuardError):
+        guard.check(sql)
+
+
+def test_value_size_limited(settings):
+    import sqlite3
+    c = db.connect_readonly(settings.db_path, PII)
+    with pytest.raises(sqlite3.DataError if hasattr(sqlite3, "DataError") else Exception):
+        db.run_query(c, "SELECT length(randomblob(50000000))", 1, 5)
 
 
 def test_pii_case_insensitive(guard, conn):

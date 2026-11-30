@@ -9,7 +9,7 @@ from sqlglot.errors import SqlglotError
 
 DIALECT = "sqlite"
 MASK = "***"
-BLOCKED_FUNCS = {"load_extension", "readfile", "writefile", "edit", "fts3_tokenizer"}
+BLOCKED_FUNCS = {"load_extension", "readfile", "writefile", "edit", "fts3_tokenizer", "randomblob", "zeroblob"}
 # Any of these node types anywhere in the tree means the statement is not a pure read.
 WRITE_NODES = tuple(
     getattr(exp, n) for n in (

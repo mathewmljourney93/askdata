@@ -6,13 +6,13 @@ An agent that answers business questions over a company database. It writes read
 Most "chat with your data" demos skip the hard parts: unsafe SQL, silent wrong answers, and no way to measure quality. askdata is built around those parts.
 
 ## Features
-- **Guardrails**: SQL parsed with sqlglot; single SELECT/WITH only; writes, PRAGMA, ATTACH and multi-statement input rejected; row limit and timeout; PII columns masked.
+- **Guardrails**: SQL parsed with sqlglot; single SELECT/WITH only; writes, PRAGMA, ATTACH and multi-statement input rejected; row limit, per-query timeout and value-size limit; personal-data columns read back as NULL at the database layer (SQLite authorizer), whatever the query shape, with masking in the guard on top.
 - **Self-correcting agent loop**: on a SQL error the error is fed back and the agent retries, up to a set number of attempts.
 - **Refusals**: questions the data cannot answer are refused, and the refusal is scored.
 - **Pluggable models**: local Ollama models by default (free); Anthropic or OpenAI when a key is set in the environment.
 - **Traces**: every question is logged with SQL, attempts, latency, tokens and cost.
 - **API**: `POST /ask`, `GET /health` (FastAPI).
-- **Deploy**: Docker and Docker Compose. See `docs/runbook.md`.
+- **Deploy**: Docker and Docker Compose, bound to localhost by default (the API has no auth yet: put one in front before exposing it). See `docs/runbook.md`.
 
 ## Evaluation
 `evals/` holds 42 business questions over the Chinook sample database (34 answerable with gold SQL, 8 that should be refused). The runner scores execution accuracy, refusal accuracy, p50/p95 latency and average attempts, in two modes: `oneshot` and `agent`.

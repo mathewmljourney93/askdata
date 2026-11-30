@@ -2,7 +2,7 @@ services:
   askdata:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"  # local only; put auth in front before exposing
     environment:
       ASKDATA_BACKEND: ${ASKDATA_BACKEND:-ollama}
       MODEL: ${MODEL:-qwen2.5-coder:7b}

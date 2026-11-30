@@ -129,7 +129,7 @@ def main(argv=None):
         questions = questions[: a.limit]
     dry = a.model in ("stub", "stub-flaky")
     model = make_stub(questions, a.model == "stub-flaky") if dry else build_model(a.backend or s.backend, a.model)
-    conn = db.connect_readonly(s.db_path)
+    conn = db.connect_readonly(s.db_path, s.pii_columns)
     pii = s.pii_columns
     agent = Agent(conn, model, Guard(s.max_rows, pii), max_rows=s.max_rows, timeout_s=s.timeout_s,
                   max_attempts=s.max_attempts, price_in=s.price_in, price_out=s.price_out, pii=pii)

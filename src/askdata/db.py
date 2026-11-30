@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -15,6 +16,25 @@ class QueryTimeout(Exception):
 _SAFE_PRAGMAS = {"table_info", "table_xinfo", "foreign_key_list"}
 
 
+MAX_VALUE_BYTES = 1_000_000  # caps any single string/blob value (stops randomblob-style memory blow-ups)
+_LOCKS: dict[int, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(conn: sqlite3.Connection) -> threading.Lock:
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(id(conn), threading.Lock())
+
+
+def _make_authorizer(pii: frozenset[str]):
+    def authorizer(action, arg1, arg2, dbname, source):
+        # Personal-data columns read back as NULL however the query is written (aliases, CTEs, UNION, *).
+        if action == sqlite3.SQLITE_READ and (arg2 or "").lower() in pii:
+            return sqlite3.SQLITE_IGNORE
+        return _authorizer(action, arg1, arg2, dbname, source)
+    return authorizer
+
+
 def _authorizer(action, arg1, arg2, dbname, source):
     if action == sqlite3.SQLITE_PRAGMA:  # introspection only; the guard rejects PRAGMA statements from users
         return sqlite3.SQLITE_OK if (arg1 or "").lower() in _SAFE_PRAGMAS else sqlite3.SQLITE_DENY
@@ -25,17 +45,25 @@ def _authorizer(action, arg1, arg2, dbname, source):
     return sqlite3.SQLITE_DENY
 
 
-def connect_readonly(path: str) -> sqlite3.Connection:
-    """Open the database read-only (URI mode=ro) with query_only and an authorizer as extra layers."""
+def connect_readonly(path: str, pii: frozenset[str] = frozenset()) -> sqlite3.Connection:
+    """Open the database read-only (URI mode=ro) with query_only, a value-size limit and an authorizer
+    that blocks writes and reads personal-data columns as NULL."""
     uri = f"file:{Path(path).resolve().as_posix()}?mode=ro"
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
     conn.execute("PRAGMA query_only = ON")
-    conn.set_authorizer(_authorizer)
+    conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
+    conn.set_authorizer(_make_authorizer(frozenset(c.lower() for c in pii)) if pii else _authorizer)
     return conn
 
 
 def run_query(conn: sqlite3.Connection, sql: str, max_rows: int, timeout_s: float):
-    """Execute with a wall-clock timeout. Returns (columns, rows)."""
+    """Execute with a wall-clock timeout. Returns (columns, rows).
+    Queries on one connection are serialised so each keeps its own timeout."""
+    with _lock_for(conn):
+        return _run_locked(conn, sql, max_rows, timeout_s)
+
+
+def _run_locked(conn: sqlite3.Connection, sql: str, max_rows: int, timeout_s: float):
     deadline = time.monotonic() + timeout_s
     conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 10_000)
     try:
