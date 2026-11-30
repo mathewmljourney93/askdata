@@ -13,10 +13,17 @@ class QueryTimeout(Exception):
     pass
 
 
+class ResultTooLarge(Exception):
+    pass
+
+
 _SAFE_PRAGMAS = {"table_info", "table_xinfo", "foreign_key_list"}
 
 
-MAX_VALUE_BYTES = 1_000_000  # caps any single string/blob value (stops randomblob-style memory blow-ups)
+MAX_VALUE_BYTES = 100_000  # caps any single string/blob value (stops randomblob/printf memory blow-ups)
+MAX_COLUMNS = 64  # caps result width (SQLITE_LIMIT_COLUMN)
+MAX_RESULT_BYTES = 2_000_000  # caps the whole result set
+PROGRESS_STEPS = 1_000  # how often (VM steps) the timeout is checked
 _LOCKS: dict[int, threading.Lock] = {}
 _LOCKS_GUARD = threading.Lock()
 
@@ -52,6 +59,7 @@ def connect_readonly(path: str, pii: frozenset[str] = frozenset()) -> sqlite3.Co
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
     conn.execute("PRAGMA query_only = ON")
     conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
+    conn.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, MAX_COLUMNS)
     conn.set_authorizer(_make_authorizer(frozenset(c.lower() for c in pii)) if pii else _authorizer)
     return conn
 
@@ -65,12 +73,21 @@ def run_query(conn: sqlite3.Connection, sql: str, max_rows: int, timeout_s: floa
 
 def _run_locked(conn: sqlite3.Connection, sql: str, max_rows: int, timeout_s: float):
     deadline = time.monotonic() + timeout_s
-    conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 10_000)
+    conn.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, PROGRESS_STEPS)
     try:
         cur = conn.execute(sql)
         cols = [d[0] for d in cur.description or []]
-        rows = cur.fetchmany(max_rows)
-        return cols, [tuple(r) for r in rows]
+        rows, size = [], 0
+        for r in cur:
+            size += sum(len(v) if isinstance(v, (str, bytes)) else 8 for v in r)
+            if size > MAX_RESULT_BYTES:
+                raise ResultTooLarge(f"result is larger than {MAX_RESULT_BYTES} bytes; select fewer rows or columns")
+            rows.append(tuple(r))
+            if len(rows) >= max_rows:
+                break
+            if time.monotonic() > deadline:
+                raise QueryTimeout(f"query exceeded {timeout_s}s")
+        return cols, rows
     except sqlite3.OperationalError as e:
         if "interrupted" in str(e).lower():
             raise QueryTimeout(f"query exceeded {timeout_s}s") from e

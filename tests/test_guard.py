@@ -196,3 +196,18 @@ def test_connection_is_read_only(conn, sql):
 def test_schema_text(conn):
     text = db.schema_text(db.introspect(conn), frozenset({"email"}))
     assert "Customer(" in text and "Email NVARCHAR(60) [MASKED]" in text and "FK Track.AlbumId -> Album.AlbumId" in text
+
+
+def test_result_size_capped(settings):
+    c = db.connect_readonly(settings.db_path, PII)
+    cols = ", ".join(f"printf('%.*c', 90000, 'x') AS c{i}" for i in range(40))
+    with pytest.raises(db.ResultTooLarge):
+        db.run_query(c, f"SELECT {cols} FROM Track", 200, 5)
+
+
+def test_column_count_capped(settings):
+    import sqlite3
+    c = db.connect_readonly(settings.db_path, PII)
+    cols = ", ".join(f"{i}" for i in range(100))
+    with pytest.raises(sqlite3.Error):
+        db.run_query(c, f"SELECT {cols}", 1, 5)
