@@ -33,10 +33,10 @@ First real run, on a laptop CPU with a small local model. The sample is small (4
 
 | Model | Set | Mode | Execution accuracy | Refusal accuracy | False refusals | p50 / p95 latency | Avg attempts | Cost |
 |---|---|---|---|---|---|---|---|---|
-| qwen2.5:3b (Ollama, CPU) | Chinook business, 34 + 8 | oneshot | 67.7% (23/34) | 87.5% (7/8) | 5.9% | 5.4 s / 16.0 s | 1.00 | $0 |
+| qwen2.5:3b (Ollama, CPU) | Chinook business, 34 + 8 | oneshot | 67.6% (23/34) | 87.5% (7/8) | 5.9% | 5.4 s / 16.0 s | 1.00 | $0 |
 | qwen2.5:3b (Ollama, CPU) | Chinook business, 34 + 8 | agent | 70.6% (24/34) | 87.5% (7/8) | 8.8% | 5.6 s / 14.9 s | 1.10 | $0 |
 
-Run on 2026-12-01 with the code from PR #1. BIRD mini-dev results and larger models are next.
+Run on 2026-12-01. The generated `oneshot` report in `results/chinook/` shows 67.7% because the report rounds the value twice; 23/34 is 67.6%. BIRD mini-dev results and larger models are next.
 
 ## Quick start
 ```
