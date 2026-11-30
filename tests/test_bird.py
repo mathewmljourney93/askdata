@@ -48,5 +48,47 @@ def test_evidence_goes_into_prompt():
     assert bird.prompt_for({"question": "q", "evidence": ""}) == "q"
 
 
-def test_set_comparison():
+def test_set_comparison_is_exact():
     assert bird.result_set([(1,), (1,)]) == bird.result_set([(1,)])
+    assert bird.result_set([(0.121,)]) != bird.result_set([(0.124,)])
+
+
+def wrong_stub(sql):
+    from askdata.models import StubModel
+    m = StubModel(lambda question, call_idx, messages: f"```sql\n{sql}\n```")
+    m.name = "wrong"
+    return m
+
+
+def test_wrong_answer_scores_zero_and_gold_errors_count_against(tmp_path, monkeypatch):
+    root = make_bird(tmp_path)
+    monkeypatch.setattr(bird, "build_model", lambda backend, name: wrong_stub("SELECT 42"))
+    m = bird.main(["--bird-dir", str(root), "--model", "x", "--backend", "ollama", "--out", str(tmp_path / "o")])
+    assert m["execution_accuracy"] == 0.0
+
+
+def test_row_overflow_is_not_correct(tmp_path, monkeypatch):
+    root = make_bird(tmp_path)
+    monkeypatch.setattr(bird, "MAX_ROWS", 1)
+    m = bird.main(["--bird-dir", str(root), "--model", "stub", "--out", str(tmp_path / "o")])
+    # q0 returns 1 row (fine); q1 gold returns 2 rows > cap -> gold error, counted as not correct
+    assert m["n_gold_errors"] == 1
+    assert m["execution_accuracy"] == 0.5
+    assert m["execution_accuracy_excl_gold_errors"] == 1.0
+
+
+def test_existing_progress_needs_resume(tmp_path):
+    import pytest
+    root = make_bird(tmp_path)
+    out = tmp_path / "o"
+    bird.main(["--bird-dir", str(root), "--model", "stub", "--out", str(out)])
+    with pytest.raises(SystemExit):
+        bird.main(["--bird-dir", str(root), "--model", "stub", "--out", str(out)])
+
+
+def test_resume_with_limit_reports_only_current(tmp_path):
+    root = make_bird(tmp_path)
+    out = tmp_path / "o"
+    bird.main(["--bird-dir", str(root), "--model", "stub", "--out", str(out)])
+    m = bird.main(["--bird-dir", str(root), "--model", "stub", "--out", str(out), "--resume", "--limit", "1"])
+    assert m["n_questions"] == 1

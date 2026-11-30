@@ -22,7 +22,7 @@ OLLAMA_URL=http://localhost:11434 MODEL=qwen2.5-coder:7b make eval
 ```
 
 ### Public benchmark: BIRD mini-dev
-`evals/bird.py` runs the 500-question BIRD mini-dev (SQLite) set with BIRD's execution-accuracy scoring, per difficulty, in both modes. It is resumable for long local runs:
+`evals/bird.py` runs the 500-question BIRD mini-dev (SQLite) set with BIRD-style execution accuracy (exact set comparison of result rows, headline over all questions), per difficulty, in both modes. It is resumable for long local runs:
 
 ```
 BIRD_DIR=path/to/MINIDEV MODEL=qwen2.5-coder:7b make eval-bird

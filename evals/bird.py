@@ -23,7 +23,7 @@ from askdata.agent import Agent
 from askdata.config import ROOT, Settings
 from askdata.guard import Guard
 from askdata.models import StubModel, build_model
-from evals.run import norm, percentile
+from evals.run import percentile
 
 GOLD_TIMEOUT_S = 60
 MAX_ROWS = 10_000
@@ -45,7 +45,8 @@ def find_db(bird_dir: Path, db_id: str) -> Path:
 
 
 def result_set(rows) -> set:
-    return {tuple(norm(v) for v in r) for r in rows}
+    """BIRD compares raw result sets: set(pred) == set(gold), no rounding."""
+    return {tuple(r) for r in rows}
 
 
 def prompt_for(q: dict) -> str:
@@ -61,6 +62,8 @@ def gold_stub(questions: list[dict]) -> StubModel:
 
 
 def summarise(rows: list[dict]) -> dict:
+    """Headline accuracy is over ALL questions (a gold error counts as not correct), as BIRD reports it.
+    The accuracy over questions whose gold query ran is reported separately."""
     scored = [r for r in rows if not r.get("gold_error")]
     by_diff = defaultdict(list)
     for r in scored:
@@ -69,7 +72,8 @@ def summarise(rows: list[dict]) -> dict:
     acc = lambda xs: round(sum(xs) / len(xs), 4) if xs else None
     return {
         "n_questions": len(rows), "n_scored": len(scored), "n_gold_errors": len(rows) - len(scored),
-        "execution_accuracy": acc([r["correct"] for r in scored]),
+        "execution_accuracy": acc([bool(r["correct"]) for r in rows]),
+        "execution_accuracy_excl_gold_errors": acc([r["correct"] for r in scored]),
         "by_difficulty": {d: {"n": len(v), "accuracy": acc(v)} for d, v in sorted(by_diff.items())},
         "latency_p50_ms": round(statistics.median(lat), 1) if lat else None,
         "latency_p95_ms": round(percentile(lat, 95), 1) if lat else None,
@@ -84,7 +88,8 @@ def markdown(meta: dict, m: dict) -> str:
     if meta["dry_run"]:
         lines.append("\n> DRY RUN with a stub model that returns the gold SQL. NOT a benchmark result.")
     lines += ["", "| Metric | Value |", "|---|---|",
-              f"| Execution accuracy | {pct(m['execution_accuracy'])} ({m['n_scored']} questions) |"]
+              f"| Execution accuracy | {pct(m['execution_accuracy'])} ({m['n_questions']} questions) |",
+              f"| Excluding gold errors | {pct(m['execution_accuracy_excl_gold_errors'])} ({m['n_scored']} questions) |"]
     for d, v in m["by_difficulty"].items():
         lines.append(f"| {d} | {pct(v['accuracy'])} ({v['n']}) |")
     lines += [f"| Latency p50 / p95 | {m['latency_p50_ms']} ms / {m['latency_p95_ms']} ms |",
@@ -115,8 +120,10 @@ def main(argv=None):
     date = time.strftime("%Y-%m-%d")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stem = f"bird-minidev-{re.sub(r'[^A-Za-z0-9._-]+', '_', model.name)}-{a.mode}-{date}"
+    stem = f"bird-minidev-{re.sub(r'[^A-Za-z0-9._-]+', '_', model.name)}-{a.mode}"  # no date: runs cross midnight
     progress = out / f"{stem}.jsonl"
+    if progress.exists() and not a.resume:
+        raise SystemExit(f"{progress} exists: pass --resume to continue it, or move it away to start over")
     done = {}
     if a.resume and progress.exists():
         for line in progress.read_text(encoding="utf-8").splitlines():
@@ -131,24 +138,29 @@ def main(argv=None):
             dbid = q["db_id"]
             if dbid not in agents:
                 path = str(find_db(bird, dbid))
-                agents[dbid] = Agent(db.connect_readonly(path), model, Guard(MAX_ROWS), max_rows=MAX_ROWS,
+                # one row over the cap, so an overflow is detected instead of silently truncated
+                agents[dbid] = Agent(db.connect_readonly(path), model, Guard(MAX_ROWS + 1), max_rows=MAX_ROWS + 1,
                                      timeout_s=s.timeout_s, max_attempts=s.max_attempts)
                 gold_conns[dbid] = db.connect_readonly(path)
             rec = {"question_id": qid, "db_id": dbid, "difficulty": q.get("difficulty", "unknown")}
             try:
-                _, gold_rows = db.run_query(gold_conns[dbid], q["SQL"], MAX_ROWS, GOLD_TIMEOUT_S)
+                _, gold_rows = db.run_query(gold_conns[dbid], q["SQL"], MAX_ROWS + 1, GOLD_TIMEOUT_S)
+                if len(gold_rows) > MAX_ROWS:
+                    raise ValueError(f"gold result has more than {MAX_ROWS} rows")
             except Exception as e:  # gold too large or too slow under the safety limits
                 rec.update(gold_error=str(e)[:200], correct=False, status="skipped", attempts=0, latency_ms=0)
             else:
                 r = agents[dbid].ask(prompt_for(q), max_attempts=attempts)
-                rec.update(correct=r.status == "ok" and result_set(r.rows) == result_set(gold_rows),
+                overflow = len(r.rows) > MAX_ROWS
+                rec.update(correct=r.status == "ok" and not overflow and result_set(r.rows) == result_set(gold_rows),
                            status=r.status, attempts=r.attempts, latency_ms=r.latency_ms, sql=r.sql, error=r.error)
             done[qid] = rec
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
             if (len(done)) % 25 == 0:
                 print(f"{len(done)}/{len(questions)} done", flush=True)
-    m = summarise(list(done.values()))
+    ids = [q.get("question_id", i) for i, q in enumerate(questions)]
+    m = summarise([done[i] for i in ids if i in done])
     meta = {"model": model.name, "mode": a.mode, "date": date, "dry_run": dry, "dataset": "bird-minidev-sqlite",
             "max_attempts": attempts, "pii_masking": False, "max_rows": MAX_ROWS}
     (out / f"{stem}.json").write_text(json.dumps({**meta, **m}, indent=1))
