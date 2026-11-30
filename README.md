@@ -21,6 +21,13 @@ Most "chat with your data" demos skip the hard parts: unsafe SQL, silent wrong a
 OLLAMA_URL=http://localhost:11434 MODEL=qwen2.5-coder:7b make eval
 ```
 
+### Public benchmark: BIRD mini-dev
+`evals/bird.py` runs the 500-question BIRD mini-dev (SQLite) set with BIRD-style execution accuracy (exact set comparison of result rows, headline over all questions), per difficulty, in both modes. It is resumable for long local runs:
+
+```
+BIRD_DIR=path/to/MINIDEV MODEL=qwen2.5-coder:7b make eval-bird
+```
+
 ### Results
 No benchmark results yet. Results are added here only from real runs saved in `results/`.
 
@@ -38,7 +45,6 @@ make serve      # http://localhost:8000
 ## Roadmap
 - MCP server, so any MCP client can use askdata as a tool
 - Documents plus SQL in one agent, with citations verified against the source
-- Public text-to-SQL benchmark (BIRD mini-dev or Spider dev)
 - Cloud Run deploy script
 
 Sample data: [Chinook database](https://github.com/lerocha/chinook-database) (MIT licence).
