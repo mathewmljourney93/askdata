@@ -3,7 +3,7 @@ MODEL ?= qwen2.5-coder:7b
 BACKEND ?= ollama
 export PYTHONPATH := src:.
 
-.PHONY: install test eval eval-dry up down serve bench-size
+.PHONY: install test eval eval-dry eval-bird up down serve bench-size
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -32,3 +32,8 @@ down:
 bench-size:
 	$(PY) evals/fetch_benchmark.py bird --check
 	$(PY) evals/fetch_benchmark.py spider --check
+
+# BIRD mini-dev: BIRD_DIR=path/to/MINIDEV MODEL=qwen2.5-coder:7b make eval-bird  (resumable)
+eval-bird:
+	$(PY) -m evals.bird --bird-dir $(BIRD_DIR) --model $(MODEL) --backend $(BACKEND) --mode oneshot --resume
+	$(PY) -m evals.bird --bird-dir $(BIRD_DIR) --model $(MODEL) --backend $(BACKEND) --mode agent --resume
