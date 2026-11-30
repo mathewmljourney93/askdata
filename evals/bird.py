@@ -66,8 +66,8 @@ def summarise(rows: list[dict]) -> dict:
     The accuracy over questions whose gold query ran is reported separately."""
     scored = [r for r in rows if not r.get("gold_error")]
     by_diff = defaultdict(list)
-    for r in scored:
-        by_diff[r["difficulty"]].append(r["correct"])
+    for r in rows:  # all questions; a gold error counts as not correct, as in the headline
+        by_diff[r["difficulty"]].append(bool(r["correct"]))
     lat = [r["latency_ms"] for r in scored]
     acc = lambda xs: round(sum(xs) / len(xs), 4) if xs else None
     return {

@@ -75,6 +75,7 @@ def test_row_overflow_is_not_correct(tmp_path, monkeypatch):
     assert m["n_gold_errors"] == 1
     assert m["execution_accuracy"] == 0.5
     assert m["execution_accuracy_excl_gold_errors"] == 1.0
+    assert m["by_difficulty"]["moderate"] == {"n": 1, "accuracy": 0.0}
 
 
 def test_existing_progress_needs_resume(tmp_path):
